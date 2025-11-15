@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
 import { Navbar } from './components/Layout/Navbar';
 import { HomePage } from './pages/HomePage';
@@ -6,18 +6,52 @@ import { ListingsPage } from './pages/ListingsPage';
 import { PropertyDetailPage } from './pages/PropertyDetailPage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { WalletModal } from './components/WalletModal/WalletModal';
+import { getCurrentAccount, onAccountsChanged } from './utils/wallet';
 
 const AppContent: React.FC = () => {
-  const [walletConnected, setWalletConnected] = useState(false);
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [favorites, setFavorites] = useState(['1', '4']);
   const navigate = useNavigate();
 
+  // Check for existing connection on mount
+  useEffect(() => {
+    const checkConnection = async () => {
+      const account = await getCurrentAccount();
+      if (account) {
+        setWalletAddress(account);
+      }
+    };
+    checkConnection();
+  }, []);
+
+  // Listen for account changes
+  useEffect(() => {
+    const cleanup = onAccountsChanged((accounts) => {
+      if (accounts && accounts.length > 0) {
+        setWalletAddress(accounts[0]);
+      } else {
+        setWalletAddress(null);
+      }
+    });
+
+    return cleanup;
+  }, []);
+
   const handleConnectWallet = () => {
-    // Mock wallet connection with animation
-    setTimeout(() => {
-      setWalletConnected(!walletConnected);
-    }, 1000);
+    setIsModalOpen(true);
   };
+
+  const handleWalletConnect = (address: string) => {
+    setWalletAddress(address);
+  };
+
+  const handleDisconnectWallet = () => {
+    setWalletAddress(null);
+  };
+
+  const walletConnected = walletAddress !== null;
 
   const handleToggleFavorite = (propertyId: string) => {
     setFavorites(prev => 
@@ -36,6 +70,14 @@ const AppContent: React.FC = () => {
       <Navbar 
         onConnectWallet={handleConnectWallet}
         walletConnected={walletConnected}
+        walletAddress={walletAddress}
+      />
+      
+      <WalletModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onConnect={handleWalletConnect}
+        connectedAddress={walletAddress || undefined}
       />
       
       <Routes>
@@ -76,7 +118,9 @@ const AppContent: React.FC = () => {
           element={
             <DashboardPage 
               walletConnected={walletConnected}
+              walletAddress={walletAddress}
               onConnectWallet={handleConnectWallet}
+              onDisconnectWallet={handleDisconnectWallet}
             />
           } 
         />
